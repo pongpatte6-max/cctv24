@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ไล่กล้อง</title>
+    <style>
+        body { font-family: sans-serif; padding: 10px; background-color: #f8f9fa; }
+        .container { max-width: 400px; margin: auto; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .header-input { width: 100%; padding: 8px; margin-bottom: 10px; border: 2px solid #007bff; border-radius: 4px; box-sizing: border-box; font-weight: bold; }
+        .image-wrapper { position: relative; display: inline-block; width: 100%; margin-top: 5px; }
+        #preview { max-width: 100%; display: none; border: 1px solid #ddd; }
+        #overlayName { position: absolute; top: 0; left: 0; width: 100%; background: rgba(0, 0, 0, 0.6); color: white; padding: 5px 0; text-align: center; font-weight: bold; font-size: 14px; display: none; box-sizing: border-box; }
+        .result-box { background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin: 10px 0; font-weight: bold; display: none; text-align: center; }
+        .input-row { display: flex; align-items: center; margin-bottom: 8px; gap: 5px; }
+        label { font-size: 12px; font-weight: bold; width: 80px; }
+        input[type="datetime-local"] { flex: 2; padding: 6px; border: 1px solid #ccc; border-radius: 4px; }
+        select { flex: 1; padding: 6px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 10px; background: #007bff; color: white; border: none; border-radius: 4px; width: 100%; font-weight: bold; }
+        .highlight-blue { background: #cce5ff; color: #004085; padding: 10px; border-radius: 5px; margin-top: 10px; display: none; font-weight: bold; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    
+    <input type="text" id="imageName" class="header-input" placeholder="กรอกชื่อภาพ/เหตุการณ์..." oninput="updateOverlay()">
+
+    <div class="upload-section">
+        <input type="file" id="imageInput" accept="image/*" onchange="previewImage(event)">
+        <div class="image-wrapper">
+            <img id="preview" alt="รูปเทียบเวลา">
+            <div id="overlayName"></div>
+        </div>
+        <div id="diffResult" class="result-box"></div>
+    </div>
+
+    <div class="input-row"><label>เวลากล้อง</label><input type="datetime-local" id="camTime"><select id="camSec"></select></div>
+    <div class="input-row"><label>เวลาจริง</label><input type="datetime-local" id="realTime"><select id="realSec"></select></div>
+    <div class="input-row"><label>น่าถึงนี่/อยู่นี่</label><input type="datetime-local" id="targetTime"><select id="targetSec"></select></div>
+    
+    <button onclick="calculate()">คำนวณ</button>
+    <div id="playbackResult" class="highlight-blue"></div>
+</div>
+
+<script>
+    const selects = ['camSec', 'realSec', 'targetSec'];
+    selects.forEach(id => {
+        const sel = document.getElementById(id);
+        for(let i=0; i<60; i++) {
+            let opt = document.createElement('option');
+            opt.value = i; opt.innerHTML = i.toString().padStart(2, '0');
+            sel.appendChild(opt);
+        }
+    });
+
+    function previewImage(event) {
+        const reader = new FileReader();
+        reader.onload = function(){
+            document.getElementById('preview').src = reader.result;
+            document.getElementById('preview').style.display = 'block';
+            updateOverlay();
+        };
+        reader.readAsDataURL(event.target.files[0]);
+    }
+
+    function updateOverlay() {
+        const name = document.getElementById('imageName').value;
+        const overlay = document.getElementById('overlayName');
+        if(name && document.getElementById('preview').style.display === 'block') {
+            overlay.innerHTML = name;
+            overlay.style.display = 'block';
+        } else {
+            overlay.style.display = 'none';
+        }
+    }
+
+    function calculate() {
+        let cam = new Date(document.getElementById('camTime').value);
+        cam.setSeconds(document.getElementById('camSec').value);
+        let real = new Date(document.getElementById('realTime').value);
+        real.setSeconds(document.getElementById('realSec').value);
+
+        if(isNaN(cam) || isNaN(real)) return alert("กรุณากรอกเวลาที่กล้องและเวลาจริงให้ครบครับ");
+
+        let diffMs = cam - real;
+        let absDiff = Math.abs(diffMs);
+        let days = Math.floor(absDiff / 86400000);
+        let hours = Math.floor((absDiff % 86400000) / 3600000);
+        let mins = Math.floor((absDiff % 3600000) / 60000);
+        let secs = Math.floor((absDiff % 60000) / 1000);
+
+        document.getElementById('diffResult').style.display = 'block';
+        document.getElementById('diffResult').innerHTML = `${diffMs >= 0 ? "กล้องเร็วกว่า" : "กล้องช้ากว่า"}: ${days}วัน ${hours}ชม. ${mins}นาที ${secs}วินาที`;
+
+        // ตรวจสอบว่าช่องเป้าหมายมีการระบุหรือไม่
+        let targetStr = document.getElementById('targetTime').value;
+        let playbackResult = document.getElementById('playbackResult');
+        
+        if(targetStr) {
+            let target = new Date(targetStr);
+            target.setSeconds(document.getElementById('targetSec').value);
+            let playback = new Date(target.getTime() - diffMs);
+            playbackResult.style.display = 'block';
+            playbackResult.innerHTML = "เวลาประมาณใน DVR:<br>" + playback.toLocaleString('th-TH');
+        } else {
+            playbackResult.style.display = 'none'; // ถ้าไม่ระบุเป้าหมาย ให้ซ่อนช่องผลลัพธ์
+        }
+    }
+</script>
+</body>
+</html>
